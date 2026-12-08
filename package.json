@@ -1,0 +1,18 @@
+{
+  "name": "bushel-bell",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Bushel & Bell: an open-outcry commodity trading card game (Pit-style rules) for family play, with bots at four levels",
+  "workspaces": ["packages/rules", "packages/server", "packages/launcher-mock", "packages/client"],
+  "scripts": {
+    "build": "npm run build -w @bushel/rules && npm run build -w @bushel/server && npm run build -w @bushel/launcher-mock && npm run build -w @bushel/client",
+    "test": "npm test -w @bushel/rules && npm test -w @bushel/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run build -w @bushel/rules && concurrently -n launcher,server,client -c blue,green,magenta \"npm run dev -w @bushel/launcher-mock\" \"npm run dev -w @bushel/server\" \"npm run dev -w @bushel/client\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": { "node": ">=20" }
+}
