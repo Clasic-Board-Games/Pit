@@ -14,7 +14,10 @@ const BOT_NAMES = ['June', 'Walt', 'Rosie', 'Hank', 'Mabel', 'Earl', 'Dot', 'Cle
 /** Pause after a corner before the next deal, unless the dealer deals sooner. */
 const NEXT_HAND_MS = 12000;
 const TICK_MS = 100;
-const RECONNECT_SECONDS = 90;
+// A dropped player's seat waits 5 minutes before a bot covers it (Cade, 2026-12-17; Game-Launcher docs/COUCH.md).
+const RECONNECT_SECONDS = 300;
+// Watchers (a friend's Watch button, or a paired TV): they see the trading floor, never a hand.
+const MAX_SPECTATORS = 30;
 
 interface Seat {
   id: string;
@@ -61,6 +64,7 @@ const asLevel = (v: unknown): BotLevel | null => (LEVELS.includes(Number(v)) ? (
 export class TableRoom extends Room {
   settings!: TableSettings;
   seats: Seat[] = [];
+  spectators = new Map<string, Player>();
   hostId = '';
   status: TableMeta['status'] = 'waiting';
   game: GameState | null = null;
@@ -120,8 +124,11 @@ export class TableRoom extends Room {
       existing.autopilot = false;
       existing.left = false;
       this.system(`${existing.name} is back at the table.`);
-    } else if (options?.spectate || this.status !== 'waiting') {
-      throw new Error(this.status === 'waiting' ? 'Watching is not allowed at a trading table' : 'This game has already started');
+    } else if (options?.spectate) {
+      if (this.spectators.size >= MAX_SPECTATORS) throw new Error('Too many people are watching');
+      this.spectators.set(client.sessionId, player);
+    } else if (this.status !== 'waiting') {
+      throw new Error('This game has already started');
     } else {
       if (this.seats.filter(s => !s.bot).length >= this.settings.players) throw new Error('This table is full');
       if (this.seats.length >= this.settings.players) this.seats.splice(this.seats.findIndex(s => s.bot), 1);
@@ -134,6 +141,7 @@ export class TableRoom extends Room {
   }
 
   async onLeave(client: Client, consented: boolean) {
+    if (this.spectators.delete(client.sessionId)) return this.changed();
     const seat = this.seats.find(s => s.sessionId === client.sessionId);
     if (!seat) return;
     seat.connected = false;
@@ -144,7 +152,7 @@ export class TableRoom extends Room {
       return this.changed();
     }
     if (this.status === 'playing' && !consented) {
-      this.system(`${seat.name} lost connection. Holding the seat for ${RECONNECT_SECONDS} seconds.`);
+      this.system(`${seat.name} lost connection. Saving the seat for ${RECONNECT_SECONDS / 60} minutes.`);
       this.changed();
       try {
         const back = await this.allowReconnection(client, RECONNECT_SECONDS);

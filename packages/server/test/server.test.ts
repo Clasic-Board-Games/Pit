@@ -87,7 +87,7 @@ describe('table room', () => {
     await expect(c.create('table', {})).rejects.toBeTruthy();
   });
 
-  it('plays a ranked game between two people and a bot, keeps hands secret, refuses spectators, and reports the result', async () => {
+  it('plays a ranked game between two people and a bot, keeps hands secret from watchers, and reports the result', async () => {
     const errors: string[] = [];
     let leaked = false;
     let lastA: any = null;
@@ -97,7 +97,11 @@ describe('table room', () => {
     const b = await client('Ben').joinById(a.roomId);
     autoplay(b);
     [a, b].forEach(r => { quiet(r); r.onMessage('error', (e: string) => errors.push(e)); });
-    await expect(client('Cy').joinById(a.roomId, { spectate: true })).rejects.toBeTruthy();
+    // A watcher (Watch button or a TV) gets the trading floor but never a hand, and isn't a seat.
+    const cy = await client('Cy').joinById(a.roomId, { spectate: true });
+    quiet(cy);
+    let cyHand = false; let cySeat: any = 'unset';
+    cy.onMessage('table', (t: any) => { cySeat = t.you; if (t.view?.hand) cyHand = true; });
     const done = new Promise<any>(res => a.onMessage('result', res));
     await new Promise(r => setTimeout(r, 200));
     expect(lastA.hostId).toBe('dev-ana');
@@ -117,6 +121,9 @@ describe('table room', () => {
     expect(Math.max(...result.seats.map((s: any) => s.stats.points))).toBeGreaterThanOrEqual(500);
     expect(result.rounds).toBeGreaterThan(1);
     expect(leaked).toBe(false);
+    expect(cySeat).toBe(null);
+    expect(cyHand).toBe(false);
+    expect(result.seats).toHaveLength(3);
     expect(traded).toBe(true);
     // A late joiner is turned away: the game has started.
     await expect(client('Dot').joinById(a.roomId)).rejects.toBeTruthy();
