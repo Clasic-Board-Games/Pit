@@ -10,6 +10,7 @@ import { $, ask, closeModal, esc, initials, toast } from './ui.js';
 import { voice } from './voice.js';
 import { bridge } from './launcher-bridge.js';
 import { av } from './launcher-av.js';
+import { cardBack, cardBackSvg, gameLook, shade, styleTag, tableTheme, wantLooks } from './cosmetics.js';
 
 let room: Room | null = null;
 let TI: TableInfo | null = null;
@@ -37,6 +38,39 @@ let loopT = 0;
 const you = () => (TI?.you ?? null) as number | null;
 const motionOk = () => !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const cardImg = (k: Kind) => IMG[k] ?? IMG.back;
+
+// ---- Locker looks: each trader's card backs (Bushel & Bell decks, else their card back), the host's bell and table theme.
+const backCache = new Map<string, string>();
+/** The back of the cards seat i holds: their Harvest Moon / Red Barn deck, else their Locker card back, else the normal back. */
+function backOf(i: number): string {
+  const id = TI?.seats[i]?.id;
+  const g = gameLook(id);
+  if (g && g.a.length >= 3) {
+    const [bg, fg, icon] = g.a.map(String);
+    const k = `${bg}|${fg}|${icon}`;
+    if (!backCache.has(k)) backCache.set(k, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cardBackSvg(icon, bg, fg))}`);
+    return backCache.get(k)!;
+  }
+  return cardBack(id)?.url ?? IMG.back;
+}
+let looksFor = '';
+function applyLooks(t: TableInfo) {
+  const ids = t.seats.filter(s => !s.bot).map(s => s.id);
+  const key = ids.join(',');
+  if (key === looksFor) return;
+  looksFor = key;
+  wantLooks(ids);
+  const host = t.seats.find(s => s.host && !s.bot)?.id;
+  tableTheme(host, (th, felt) => `div[style*="#3b5a3a,#203219"] { background: radial-gradient(ellipse, ${shade(felt, 0.12)}, ${shade(felt, -0.35)} 72%) !important; }
+div[style*="#7a4a26 0 60px"] { background: repeating-linear-gradient(90deg, ${th.rim} 0 60px, ${shade(th.rim, -0.2)} 60px 62px), ${th.rim} !important; }`);
+}
+/** The bell on the table is the host's: a non-brass bell (Silver) is drawn in its own metal. */
+function applyBell() {
+  const host = TI?.seats.find(s => s.host && !s.bot)?.id;
+  const g = gameLook(host);
+  const bell = g && g.key !== 'brass' && g.a.length === 2 ? g : null;
+  styleTag('bbBell', bell ? `div[style*="transform-origin:50% 10%"] svg { filter: grayscale(1) brightness(1.15) contrast(1.05); }` : null);
+}
 
 export const currentRoom = () => room;
 export const inTable = () => !!room;
@@ -92,6 +126,7 @@ function renderEmpty() {
 function receive(t: TableInfo) {
   const now = Date.now();
   TI = t;
+  applyLooks(t); applyBell();
   const v = t.view;
   if (!v) return;
   ui.openAt = v.phase === 'deal' ? now + v.opensIn : ui.openAt;
@@ -115,12 +150,12 @@ function animate(f: Fx, v: GameView, n: number, now: number) {
   if (f.type === 'deal') {
     ui.dealtAt = now; ui.sel = []; ui.roundHidden = 0; ui.ringAt = 0;
     const c = { x: L().bellX, y: L().bellY };
-    f.order.forEach((who, k) => { if (k < 80) fly(c, seatXY(rel(who), n), k * 22); });
+    f.order.forEach((who, k) => { if (k < 80) fly(c, seatXY(rel(who), n), k * 22, backOf(who)); });
   } else if (f.type === 'shout') {
     ui.saidAt[f.who] = now;
   } else if (f.type === 'trade') {
     const A = seatXY(rel(f.a), n), B = seatXY(rel(f.b), n);
-    for (let k = 0; k < f.n; k++) { fly(A, B, k * 70); fly(B, A, k * 70 + 35); }
+    for (let k = 0; k < f.n; k++) { fly(A, B, k * 70, backOf(f.a)); fly(B, A, k * 70 + 35, backOf(f.b)); }
     ui.saidAt[f.a] = ui.saidAt[f.b] = ui.doneAt[f.a] = ui.doneAt[f.b] = now;
     if (f.a === me || f.b === me) {
       const other = v.players[f.a === me ? f.b : f.a];
@@ -138,12 +173,12 @@ function animate(f: Fx, v: GameView, n: number, now: number) {
 
 function note(text: string) { ui.note = { text, until: Date.now() + 2800 }; }
 
-function fly(from: { x: number; y: number }, to: { x: number; y: number }, delay: number) {
+function fly(from: { x: number; y: number }, to: { x: number; y: number }, delay: number, img = IMG.back) {
   if (!motionOk()) return;
   const now = Date.now();
   for (let k = 0; k < ui.flies.length; k++) {
     const f = ui.flies[k];
-    if (!f || now > f.end) { ui.flies[k] = { x0: from.x, y0: from.y, x1: to.x, y1: to.y, t0: now + delay, end: now + delay + 900, img: IMG.back, rot: Math.random() * 40 - 20 }; return; }
+    if (!f || now > f.end) { ui.flies[k] = { x0: from.x, y0: from.y, x1: to.x, y1: to.y, t0: now + delay, end: now + delay + 900, img, rot: Math.random() * 40 - 20 }; return; }
   }
 }
 
@@ -316,7 +351,7 @@ function vals(v: GameView): Record<string, any> {
       name: p.name, score: `${p.score} pts`, count: `${p.cards} cards`,
       dot: `width:9px;height:9px;border-radius:50%;flex:none;background:${p.color}`,
       hasOffer: off > 0, offerWord: off ? WORDS[off] : '',
-      backs: [0, 1, 2, 3].slice(0, off).map(b => ({ st: `width:${g.miniW}px;height:${Math.round(g.miniW * 1.5)}px;margin-left:${b ? -g.miniW * 0.55 : 0}px;transform:rotate(${(b - (off - 1) / 2) * 9}deg);border-radius:4px;box-shadow:0 2px 4px rgba(0,0,0,.5)`, img: IMG.back })),
+      backs: [0, 1, 2, 3].slice(0, off).map(b => ({ st: `width:${g.miniW}px;height:${Math.round(g.miniW * 1.5)}px;margin-left:${b ? -g.miniW * 0.55 : 0}px;transform:rotate(${(b - (off - 1) / 2) * 9}deg);border-radius:4px;box-shadow:0 2px 4px rgba(0,0,0,.5)`, img: backOf(i) })),
       bubble: `position:absolute;${g.phone ? `left:0;top:${Math.round(g.camH * 0.42)}px;` : xy.a < 200 ? `left:${g.camW + 8}px;top:${g.camH - 10}px;` : xy.a > 340 ? `left:${-g.camW - 8}px;top:${g.camH - 10}px;` : `left:0;top:${g.camH + g.bubB}px;`}width:${g.camW}px;box-sizing:border-box;padding:${g.phone ? '4px 6px' : '8px 10px'};border-radius:12px;background:#fbf3dd;border:3px solid #2b1a0f;box-shadow:0 8px 16px rgba(0,0,0,.45);animation:bbPop .25s ease-out both;z-index:35`,
       canTake, cantTake: off > 0 && !canTake,
       takeLabel: `Swap ${off || ''}`,
@@ -334,7 +369,7 @@ function vals(v: GameView): Record<string, any> {
   V.piles = [];
   for (let k = 1; k < n; k++) {
     const a = seatXY(k, n).a * Math.PI / 180, px = g.plW / 2 + Math.cos(a) * g.plW * 0.34, py = g.plH / 2 + Math.sin(a) * g.plH * 0.32;
-    V.piles.push({ st: `position:absolute;left:${Math.round(px - 30)}px;top:${Math.round(py - 45)}px;width:60px;height:90px;transform:rotate(${Math.round(seatXY(k, n).a + 90)}deg)`, img: IMG.back });
+    V.piles.push({ st: `position:absolute;left:${Math.round(px - 30)}px;top:${Math.round(py - 45)}px;width:60px;height:90px;transform:rotate(${Math.round(seatXY(k, n).a + 90)}deg)`, img: backOf((me + k) % n) });
   }
 
   // ---- your hand
