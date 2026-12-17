@@ -29,7 +29,7 @@ export const net = {
     const m = open.find(r => r.metadata?.quick && r.metadata.ladder === ladder && r.metadata.players === players && r.metadata.status === 'waiting' && r.metadata.seated.filter((s: any) => !s.bot).length < r.metadata.players);
     return m ? authed().joinById(m.roomId) : authed().create('table', { quickLadder: ladder, settings: { players }, botLevel });
   },
-  joinTable: (roomId: string) => authed().joinById(roomId),
+  joinTable: (roomId: string, spectate = false) => authed().joinById(roomId, { spectate }),
   async resume(): Promise<Room | null> {
     const t = sessionStorage.getItem(RKEY);
     if (!t) return null;

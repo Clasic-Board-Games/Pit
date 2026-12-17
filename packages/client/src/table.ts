@@ -371,7 +371,7 @@ function vals(v: GameView): Record<string, any> {
   V.ring = () => { if (open && v.myCorner) act({ t: 'ring' }); };
   V.bellBtn = `width:${g.bellBtn}px;height:${g.bellBtn}px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;border:4px solid #2b1a0f;${V.canRing ? 'background:radial-gradient(circle at 40% 30%,#fff1c2,#e2b04a 45%,#8a5a12);box-shadow:0 0 0 6px rgba(240,204,106,.4),0 0 30px #f0cc6a;animation:bbPulse .8s ease-in-out infinite' : 'background:radial-gradient(circle at 40% 30%,#8a7a5a,#4a3a24);opacity:.7;cursor:not-allowed'}`;
   V.myScore = `${mp.score} pts`; V.myCount = `${hn} cards`;
-  V.me = { ...camFor(v, me, me), name: `${mp.name} (you)`, dot: `width:9px;height:9px;border-radius:50%;flex:none;background:${mp.color}`, frame: `padding:${g.phone ? 3 : 6}px;border-radius:14px;background:linear-gradient(#6b4325,#3b2213);border:3px solid #1c0f07;box-shadow:0 10px 24px rgba(0,0,0,.55)${ui.saidAt[me] && now - ui.saidAt[me] < 1300 ? `,0 0 0 3px ${mp.color}` : ''}` };
+  V.me = { ...camFor(v, me, me), name: you() === null ? `${mp.name}` : `${mp.name} (you)`, dot: `width:9px;height:9px;border-radius:50%;flex:none;background:${mp.color}`, frame: `padding:${g.phone ? 3 : 6}px;border-radius:14px;background:linear-gradient(#6b4325,#3b2213);border:3px solid #1c0f07;box-shadow:0 10px 24px rgba(0,0,0,.55)${ui.saidAt[me] && now - ui.saidAt[me] < 1300 ? `,0 0 0 3px ${mp.color}` : ''}` };
 
   // ---- the bell, the stamp, the countdown
   const justOpened = open && now - ui.openAt < 900;
@@ -505,7 +505,7 @@ function reportTable() {
   const t = TI;
   if (!t || t.you === null) { bridge.setTable(null); return; }
   const people = t.seats.filter(s => !s.bot).length;
-  bridge.setTable({ id: t.roomId, name: t.settings.name, status: t.status === 'waiting' ? 'waiting' : 'playing', openSeats: t.status === 'waiting' ? Math.max(0, t.settings.players - people) : 0 });
+  bridge.setTable({ id: t.roomId, name: t.settings.name, status: t.status === 'waiting' ? 'waiting' : t.status === 'over' ? 'over' : 'playing', host: !!t.seats[t.you]?.host, openSeats: t.status === 'waiting' ? Math.max(0, t.settings.players - people) : 0 });
 }
 
 function put(sel: string, html: string) { const el = $(sel); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } }
