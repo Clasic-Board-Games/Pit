@@ -38,6 +38,9 @@ export async function connectLobby() {
   // Opened from a friend's invite: go straight to their table.
   const invitedTo = bridge.takeJoin();
   if (invitedTo) void joinRoom(net.joinTable(invitedTo));
+  // A friend's Watch button or a paired TV: watch that table from a spectator seat (no hand).
+  const watchTable = bridge.takeWatch();
+  if (watchTable && !invitedTo) void joinRoom(net.joinTable(watchTable, true));
   lobby.onLeave(() => { lobby = null; $('#lobbyState').textContent = 'Lost connection to the lobby. Reconnecting…'; setTimeout(connectLobby, 2000); });
 }
 
@@ -51,7 +54,7 @@ function renderRooms() {
   }).join('') : '<p class="note" style="margin:0">No open tables right now. Start a quick match or create one.</p>';
   $('#liveTables').innerHTML = live.length ? live.map(r => {
     const m = r.metadata;
-    return `<div class="tbl"><div><span class="live"></span><b>${esc(m.name)}</b>${tag(m)}<small>Hand ${m.round} · ${m.seated.map((s: any) => esc(s.name)).join(', ')}</small></div></div>`;
+    return `<div class="tbl"><div><span class="live"></span><b>${esc(m.name)}</b>${tag(m)}<small>Hand ${m.round} · ${m.seated.map((s: any) => esc(s.name)).join(', ')}</small></div><button data-watch="${r.roomId}">Watch</button></div>`;
   }).join('') : '<p class="note" style="margin:0">No games in progress.</p>';
 }
 
@@ -102,9 +105,10 @@ export function initLobby() {
   });
   void renderRatings();
   $('#lobby').addEventListener('click', e => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-join],[data-rules]');
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-join],[data-watch],[data-rules]');
     if (!b) return;
     if (b.dataset.join) void joinRoom(net.joinTable(b.dataset.join));
+    else if (b.dataset.watch) void joinRoom(net.joinTable(b.dataset.watch, true));
     else {
       const r = rooms.find(x => x.roomId === b.dataset.rules);
       if (r) void ask(`Rules for ${esc(r.metadata.name)}`, `<ul>${r.metadata.summary.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul><div class="row"><button class="pri" data-v="join">Join</button><button data-v="x">Close</button></div>`)

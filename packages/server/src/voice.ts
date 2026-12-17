@@ -7,7 +7,7 @@ export const voiceEnabled = () => !!(config.livekit.url && config.livekit.apiKey
 
 /**
  * LiveKit token for the lobby voice room or a table's voice/video room.
- * Only seated traders get a table token (there are no spectators in Bushel & Bell).
+ * Only seated traders get a table token (watchers see the trading floor only).
  */
 export async function voiceToken(player: Player, room: string): Promise<{ url: string; token: string; room: string }> {
   if (!voiceEnabled()) throw Object.assign(new Error('Voice is not configured on this server'), { status: 503 });

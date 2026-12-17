@@ -167,3 +167,9 @@ body.talk #side { display: flex; position: fixed; top: 0; right: 0; bottom: 0; w
 #tpl button { padding: 0 4px; min-height: 0; border-radius: 0; background: none; border: 0; color: inherit; font-family: Bitter, Georgia, serif; box-shadow: none; }
 #tpl button:disabled { opacity: .5; }
 @media (max-height: 520px) { #login .box { gap: 8px; } #login .loginmark { width: 96px; height: 96px; } #login h1 { font-size: 34px; } #login { overflow-y: auto; } }
+
+/* TV mode (#tv=1 from a paired TV, Game-Launcher docs/COUCH.md): the TV watches from a spectator
+   seat and shows the shared board big. No controls, no chat, no hand: those stay on the phones. */
+.tv-mode #side, .tv-mode #tools, .tv-mode #chatBtn, .tv-mode #rulesBtn, .tv-mode #leaveBtn, .tv-mode #rotate { display: none !important; }
+.tv-mode .av-dock, .tv-mode .lb-invite-btn { display: none !important; }
+.tv-mode body, body.tv-mode { cursor: none; }
