@@ -11,6 +11,7 @@ import { voice } from './voice.js';
 import { bridge } from './launcher-bridge.js';
 import { av } from './launcher-av.js';
 import { cardBack, cardBackSvg, gameLook, shade, styleTag, tableTheme, wantLooks } from './cosmetics.js';
+import { rankDelta, rankTag } from './rank-badge.js';
 
 let room: Room | null = null;
 let TI: TableInfo | null = null;
@@ -466,13 +467,14 @@ function vals(v: GameView): Record<string, any> {
     V.oWho = v.champ === me ? 'You win the exchange!' : `${champ.name} wins the exchange!`;
     V.oWhoStyle = `color:${champ.color}`;
     V.oReason = v.endReason;
-    const delta = (seat: number) => { const pid = result?.seats?.find((s: any) => s.seat === seat)?.playerId; const r = ratings?.ratings?.find((x: any) => x.playerId === pid); return r ? r.after - r.before : null; };
+    const pidOf = (seat: number) => { const x = TI!.seats[seat]; return x && !x.bot ? x.id : ''; };
+    const delta = (seat: number) => { const pid = result?.seats?.find((s: any) => s.seat === seat)?.playerId; const r = ratings?.ratings?.find((x: any) => x.playerId === pid); return rankDelta(r); };
     V.oRows = v.final.map(f => {
       const p = v.players[f.seat], d = delta(f.seat);
-      return { place: f.place, n: f.seat === me ? 'You' : p.name, v: `${f.score} pts`, dot: `width:12px;height:12px;border-radius:50%;background:${p.color}`, delta: d === null ? '' : `${d >= 0 ? '+' : ''}${d}`, dstyle: `width:36px;text-align:right;font:800 12px Bitter,serif;color:${d === null ? '#7a4a28' : d >= 0 ? '#2f6b25' : '#9e2b1f'}` };
+      return { place: f.place, pid: pidOf(f.seat), n: f.seat === me ? 'You' : p.name, v: `${f.score} pts`, dot: `width:12px;height:12px;border-radius:50%;background:${p.color}`, delta: d === null ? '' : `${d >= 0 ? '+' : ''}${d}`, dstyle: `width:36px;text-align:right;font:800 12px Bitter,serif;color:${d === null ? '#7a4a28' : d >= 0 ? '#2f6b25' : '#9e2b1f'}` };
     });
     const humans = TI!.seats.filter(s => !s.bot).length;
-    V.overNote = !result ? '' : result.ranked ? (!ratings ? 'Sending the result to your launcher…' : ratings.ratings?.length ? 'Ratings updated by your launcher.' : humans < 2 ? 'Saved as a win or loss. Ratings only move when two or more people play.' : 'Saved by your launcher.') : 'Casual game: wins and losses count, ratings do not change.';
+    V.overNote = !result ? '' : result.ranked ? (!ratings ? 'Sending the result to your launcher…' : ratings.ratings?.length ? 'Ranks updated by your launcher.' : humans < 2 ? 'Saved as a win or loss. Ranks only move when two or more people play.' : 'Saved by your launcher.') : 'Casual game: wins and losses count, ranks do not change.';
   }
   V.isHost = !!TI!.seats[me]?.host;
   V.again = () => room?.send('rematch');
@@ -518,7 +520,7 @@ function camFor(v: GameView, i: number, me: number) {
   const talking = !!s && !s.bot && live ? voice.isTalking(s.id, mine) : false;
   const tag = s?.bot ? `${s.level ?? 'Bot'} bot` : s?.autopilot ? 'autopilot' : s && !s.connected ? 'away' : '';
   return {
-    seat: String(i), init: initials(p.name),
+    seat: String(i), pid: s && !s.bot ? s.id : '', init: initials(p.name),
     camOff: mine && !(live && voice.camOn),
     muted: mine ? !(live && voice.micOn) : false,
     talk: talking && !(mine && !voice.micOn),
@@ -554,14 +556,14 @@ function renderWaiting() {
   const invited = bridge.invited(t.roomId, t.seats.map(s => s.id)).filter(i => i.status !== 'declined').length;
   const host = t.seats[t.you ?? -1]?.host;
   $('#wTitle').textContent = `${t.settings.name}: waiting for traders`;
-  put('#wSeats', t.seats.map((s, i) => `<div class="seatrow"><span class="lb-who"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.bot ? '' : bridge.avatarImg(s.id, s.name)}${esc(s.name)}${s.bot ? ` <span class="note">${s.level} bot</span>` : ''}${s.host ? ' <span class="tag">host</span>' : ''}</span>${host && s.bot ? `<button class="pm" data-rm="${i}">Remove</button>` : ''}</div>`).join('') +
+  put('#wSeats', t.seats.map((s, i) => `<div class="seatrow"><span class="lb-who"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.bot ? '' : bridge.avatarImg(s.id, s.name) + rankTag(s.id)}${esc(s.name)}${s.bot ? ` <span class="note">${s.level} bot</span>` : ''}${s.host ? ' <span class="tag">host</span>' : ''}</span>${host && s.bot ? `<button class="pm" data-rm="${i}">Remove</button>` : ''}</div>`).join('') +
     bridge.invitedHtml(t.roomId, t.seats.map(s => s.id)) +
     Array.from({ length: Math.max(0, t.settings.players - t.seats.length - invited) }, () => '<div class="seatrow note">Open seat: a bot takes it if you start now</div>').join(''));
   $('#wRules').innerHTML = t.summary.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('');
   $('#wHost').hidden = !host;
   put('#wInvite', bridge.inviteButtonHtml('Invite family'));
   $('#wNote').textContent = host ? 'Family members can join from the lobby. Start now to fill empty seats with bots.' : 'Waiting for the host to start.';
-  $('#wRank').textContent = t.ladder ? 'Ranked on the Exchange ladder. Ratings move only when two or more people play.' : `${TARGETS[t.settings.target].label}: casual, ratings do not change.`;
+  $('#wRank').textContent = t.ladder ? 'Ranked on the Exchange ladder. Ranks move only when two or more people play.' : `${TARGETS[t.settings.target].label}: casual, ranks do not change.`;
 }
 
 /* ------------------------------------------------------------------ setup */
